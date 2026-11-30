@@ -17,6 +17,75 @@ services:
       timeout: 5s
       retries: 12
       start_period: 5s
+    networks:
+      - bing-network
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: bing-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      HOST: 0.0.0.0
+      PORT: 4000
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql://${POSTGRES_USER:-bing}:${POSTGRES_PASSWORD:-bing_dev_password}@postgres:5432/${POSTGRES_DB:-bing_dev}}
+      JWT_SECRET: ${JWT_SECRET:-replace-with-a-strong-32-char-secret-for-local-dev-only}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-14}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:4000,http://127.0.0.1:4000}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      COOKIE_SAME_SITE: ${COOKIE_SAME_SITE:-lax}
+      ALLOW_DEMO_SEED: ${ALLOW_DEMO_SEED:-true}
+      PUBLIC_REGISTRATION_ENABLED: ${PUBLIC_REGISTRATION_ENABLED:-true}
+      STT_PROVIDER: ${STT_PROVIDER:-mock}
+      NLU_PROVIDER: ${NLU_PROVIDER:-local-rule}
+      NOTIFICATION_ADAPTER: ${NOTIFICATION_ADAPTER:-devlog}
+      BING_DEMO_RESIDENT_PASSWORD: ${BING_DEMO_RESIDENT_PASSWORD:-ResidentDemo123!}
+      BING_DEMO_COLLECTOR_PASSWORD: ${BING_DEMO_COLLECTOR_PASSWORD:-CollectorDemo123!}
+    ports:
+      - "${API_PORT:-4000}:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+    networks:
+      - bing-network
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api/v1}
+    container_name: bing-web
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      API_PROXY_TARGET: http://api:4000
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    networks:
+      - bing-network
+
+networks:
+  bing-network:
+    name: bing-network
 
 volumes:
   bing_pgdata:

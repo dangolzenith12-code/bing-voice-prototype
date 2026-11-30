@@ -2,7 +2,19 @@
 
 > The original single-file prototype remains preserved intact at the repository root (`index.html`, `README.md`, `docs/BUGS.md`, `tests/parser.test.mjs`).
 
-## Prerequisites
+## Quickest Option: One-Command Full-Stack Docker
+
+To spin up PostgreSQL, Fastify API, React Web UI, Drizzle migrations, and demo seeding with one command:
+
+```bash
+docker-compose up --build -d
+# or: docker compose up --build -d
+```
+Then visit [http://localhost:3000](http://localhost:3000).
+
+---
+
+## Prerequisites (for Host Bare-Metal Development)
 
 - **Node.js** `24+` (tested on `v26.13.1`; built-in `crypto.argon2` is used for password hashing) & **npm** (`11+`)
 - **Docker Engine** & **`docker-compose`** (or `docker compose` plugin)

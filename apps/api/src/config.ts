@@ -37,6 +37,8 @@ const ConfigSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  COOKIE_SECURE: z.enum(['true', 'false']).optional(),
+  COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).optional(),
   PUBLIC_REGISTRATION_ENABLED: z.enum(['true', 'false']).optional(),
   STT_PROVIDER: z.enum(['mock']).default('mock'),
   NLU_PROVIDER: z.enum(['local-rule', 'mock']).default('local-rule'),
@@ -45,10 +47,12 @@ const ConfigSchema = z.object({
 
 export type AppConfig = Omit<
   z.infer<typeof ConfigSchema>,
-  'HOST' | 'PUBLIC_REGISTRATION_ENABLED'
+  'HOST' | 'PUBLIC_REGISTRATION_ENABLED' | 'COOKIE_SECURE' | 'COOKIE_SAME_SITE'
 > & {
   HOST: string;
   PUBLIC_REGISTRATION_ENABLED: boolean;
+  COOKIE_SECURE: boolean;
+  COOKIE_SAME_SITE: 'lax' | 'strict' | 'none';
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -65,6 +69,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       ? data.PUBLIC_REGISTRATION_ENABLED === 'true'
       : data.NODE_ENV !== 'production';
 
+  const cookieSecure =
+    data.COOKIE_SECURE !== undefined
+      ? data.COOKIE_SECURE === 'true'
+      : data.NODE_ENV === 'production';
+  const cookieSameSite: 'lax' | 'strict' | 'none' =
+    data.COOKIE_SAME_SITE ?? (cookieSecure ? 'none' : 'lax');
+
   if (data.NODE_ENV === 'production') {
     const origins = data.CORS_ORIGIN.split(',')
       .map((s) => s.trim())
@@ -78,5 +89,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     ...data,
     HOST: host,
     PUBLIC_REGISTRATION_ENABLED: publicRegistrationEnabled,
+    COOKIE_SECURE: cookieSecure,
+    COOKIE_SAME_SITE: cookieSameSite,
   };
 }

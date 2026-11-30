@@ -1,21 +1,76 @@
 # BinG — Household Waste Pickup Platform & Voice Prototype
 
-> **New Full-Stack MVP Available:** This repository now contains both the full-stack voice-first **BinG MVP** (`apps/web`, `apps/api`, `packages/shared`, PostgreSQL 16 via Docker) **and** the original zero-dependency single-file prototype (`index.html`, `tests/parser.test.mjs`) preserved below.
+> **Full-Stack Application & Voice Prototype:** This repository contains the complete full-stack voice-first **BinG MVP** (`apps/web`, `apps/api`, `packages/shared`, PostgreSQL 16 via Docker) **and** preserves the original zero-dependency single-file prototype (`index.html`, `tests/parser.test.mjs`).
 >
-> - **Start & Local Setup Guide:** [`docs/LOCAL_DEV.md`](docs/LOCAL_DEV.md)
-> - **Technical Architecture & Decisions:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) · [`docs/DECISIONS.md`](docs/DECISIONS.md)
->
-> **Quick Start (MVP):**
-> ```bash
-> cp .env.example .env            # set a 32+ char JWT_SECRET
-> npm install
-> docker-compose up -d            # or: docker compose up -d
-> npm run db:migrate
-> npm run seed:mvp
-> npm run dev:api                 # Terminal 1 (http://127.0.0.1:4000)
-> npm run dev:web                 # Terminal 2 (http://127.0.0.1:5173)
-> ```
-> Demo logins: Resident `resident@bing.local` / `ResidentDemo123!` · Collector `collector@bing.local` / `CollectorDemo123!`
+> - **Local Development Guide:** [`docs/LOCAL_DEV.md`](docs/LOCAL_DEV.md)
+> - **Railway Cloud Deployment:** [`docs/DEPLOY_RAILWAY.md`](docs/DEPLOY_RAILWAY.md)
+> - **Technical Architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) · [`docs/DECISIONS.md`](docs/DECISIONS.md)
+
+## 🌐 Public Live Demo
+
+**[Open BinG Live Prototype](https://bing-web-production.up.railway.app)**
+
+> BinG is currently available as a public demonstration prototype. It does not dispatch real waste collection services.
+
+---
+
+## ⚡ One-Command Docker Quick Start (Recommended)
+
+Start the entire application (PostgreSQL 16, Fastify API, React/Vite Web UI, automatic migrations, and demo seed) with a single command:
+
+### 1. Prerequisites
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) or Docker Engine with Compose (`docker compose` or standalone `docker-compose`).
+
+### 2. Configure Environment
+```bash
+cp .env.example .env
+```
+*(Default configuration runs out of the box with development defaults and automatic demo account seeding.)*
+
+### 3. Start All Services
+```bash
+docker compose up --build -d
+# or on systems using standalone compose:
+docker-compose up --build -d
+```
+
+Compose starts the complete service dependency chain:
+1. `postgres` (health check on `5432`)
+2. `api` (applies Drizzle migrations, seeds demo accounts, starts Fastify on `4000`)
+3. `web` (starts production web server on `3000` with reverse proxy to API)
+
+### 4. Open in Browser
+- **Web Application:** [http://localhost:3000](http://localhost:3000)
+- **API Health Check:** [http://localhost:4000/healthz](http://localhost:4000/healthz)
+
+### Demo Accounts
+- **Resident:** `resident@bing.local` / `ResidentDemo123!`
+- **Collector:** `collector@bing.local` / `CollectorDemo123!`
+
+### Stopping Services
+```bash
+docker compose down
+# or:
+docker-compose down
+```
+*(Database data persists in the `bing_pgdata` Docker volume. To wipe database volume as well, run `docker compose down -v`.)*
+
+---
+
+## 💻 Alternative: Host Development Setup (Bare Metal)
+
+If you prefer developing directly on your host machine without containerizing the web and API servers:
+
+```bash
+cp .env.example .env
+npm install
+docker-compose up -d postgres   # starts only PostgreSQL
+npm run db:migrate              # run Drizzle migrations
+npm run seed:mvp                # seed demo accounts
+npm run dev:api                 # Terminal 1 (API on http://127.0.0.1:4000)
+npm run dev:web                 # Terminal 2 (Vite on http://127.0.0.1:5173)
+```
+See [`docs/LOCAL_DEV.md`](docs/LOCAL_DEV.md) for detailed development workflows, testing, and debugging.
 
 ---
 
@@ -24,12 +79,6 @@
 BinG is a voice-first household waste-pickup coordinator for Bengaluru. Residents book an evening pickup by speaking in English, Hindi, Kannada or mixed speech. Collectors accept stops by voice. Nobody fills a form.
 
 Built for Scaler Build for Bharat, Round 2 (voice-first prototype for India).
-
-## 🌐 Live Demo
-
-**[Open BinG Live Demo](https://bing-web-production.up.railway.app)**
-
-> BinG is currently available as a public demonstration prototype. It does not dispatch real waste collection services.
 
 ## What it does
 

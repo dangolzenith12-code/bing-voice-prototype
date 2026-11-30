@@ -91,10 +91,7 @@ export async function seedMvpDemoAccounts(
           .where(eq(residentProfiles.userId, residentRow!.id));
       }
     } else {
-      await tx
-        .update(users)
-        .set({ passwordHash: residentHash, status: 'ACTIVE', updatedAt: new Date() })
-        .where(eq(users.id, residentRow.id));
+      console.log(`Resident demo user (${residentEmail}) already exists; preserving existing user data.`);
 
       const existingAddresses = await tx
         .select({ id: addresses.id })
@@ -148,19 +145,7 @@ export async function seedMvpDemoAccounts(
         serviceWards: ['Indiranagar', 'Koramangala', 'Domlur', 'Jayanagar'],
       });
     } else {
-      await tx
-        .update(users)
-        .set({ passwordHash: collectorHash, status: 'ACTIVE', updatedAt: new Date() })
-        .where(eq(users.id, collectorRow.id));
-
-      await tx
-        .update(collectorProfiles)
-        .set({
-          verificationStatus: 'APPROVED',
-          availabilityStatus: 'ONLINE',
-          updatedAt: new Date(),
-        })
-        .where(eq(collectorProfiles.userId, collectorRow.id));
+      console.log(`Collector demo user (${collectorEmail}) already exists; preserving existing user data.`);
     }
 
     return {

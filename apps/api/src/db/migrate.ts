@@ -7,14 +7,27 @@ import { createDb, createDbPool } from './client.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-export async function runMigrations(databaseUrl: string): Promise<void> {
-  const pool = createDbPool(databaseUrl);
-  const db = createDb(pool);
+export async function runMigrations(databaseUrl: string, maxRetries = 10): Promise<void> {
   const migrationsFolder = path.resolve(__dirname, '../../drizzle');
-  try {
-    await migrate(db, { migrationsFolder });
-  } finally {
-    await pool.end();
+  let attempt = 0;
+  while (true) {
+    attempt++;
+    const pool = createDbPool(databaseUrl);
+    const db = createDb(pool);
+    try {
+      await migrate(db, { migrationsFolder });
+      await pool.end();
+      return;
+    } catch (err) {
+      await pool.end().catch(() => {});
+      if (attempt >= maxRetries) {
+        throw err;
+      }
+      console.log(
+        `Database not yet ready for migrations (attempt ${attempt}/${maxRetries}). Retrying in 2s...`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
   }
 }
 

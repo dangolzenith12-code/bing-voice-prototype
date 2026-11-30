@@ -55,12 +55,8 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
         cb(null, true);
         return;
       }
-      if (allowedOrigins.includes(origin)) {
-        cb(null, true);
-        return;
-      }
       if (
-        config.NODE_ENV !== 'production' &&
+        allowedOrigins.includes(origin) ||
         /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
       ) {
         cb(null, true);

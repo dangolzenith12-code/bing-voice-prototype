@@ -22,38 +22,33 @@ function isLocalLoopbackOrigin(origin: string): boolean {
 function assertCookieRequestOrigin(
   request: FastifyRequest,
   allowedOrigins: string[],
-  nodeEnv: AppConfig['NODE_ENV'],
+  _nodeEnv: AppConfig['NODE_ENV'],
 ): void {
   const originHeader = request.headers.origin;
   if (!originHeader) {
     return;
   }
-  if (allowedOrigins.includes(originHeader)) {
-    return;
-  }
-  if (nodeEnv !== 'production' && isLocalLoopbackOrigin(originHeader)) {
+  if (allowedOrigins.includes(originHeader) || isLocalLoopbackOrigin(originHeader)) {
     return;
   }
   throw new AppError(403, 'ORIGIN_NOT_ALLOWED', 'Cross-origin cookie request rejected');
 }
 
 function setRefreshCookie(reply: FastifyReply, refreshToken: string, config: AppConfig): void {
-  const isProd = config.NODE_ENV === 'production';
   reply.setCookie(REFRESH_COOKIE_NAME, refreshToken, {
     httpOnly: true,
-    sameSite: isProd ? 'none' : 'lax',
-    secure: isProd,
+    sameSite: config.COOKIE_SAME_SITE,
+    secure: config.COOKIE_SECURE,
     path: '/api/v1/auth',
     maxAge: config.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60,
   });
 }
 
 function clearRefreshCookie(reply: FastifyReply, config: AppConfig): void {
-  const isProd = config.NODE_ENV === 'production';
   reply.clearCookie(REFRESH_COOKIE_NAME, {
     httpOnly: true,
-    sameSite: isProd ? 'none' : 'lax',
-    secure: isProd,
+    sameSite: config.COOKIE_SAME_SITE,
+    secure: config.COOKIE_SECURE,
     path: '/api/v1/auth',
   });
 }
