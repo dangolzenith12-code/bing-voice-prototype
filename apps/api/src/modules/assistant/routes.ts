@@ -30,7 +30,13 @@ export async function registerAssistantRoutes(
     return reply.status(200).send(state);
   });
 
-  app.post('/assistant/message', { preHandler: [residentOrCollector] }, async (request, reply) => {
+  app.post(
+    '/assistant/message',
+    {
+      preHandler: [residentOrCollector],
+      config: { rateLimit: { max: 40, timeWindow: '1 minute' } },
+    },
+    async (request, reply) => {
     const input = AssistantMessageInputSchema.parse(request.body);
     if (request.authUser!.role === 'COLLECTOR') {
       await requireApprovedCollector(request, reply);

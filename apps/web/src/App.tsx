@@ -168,6 +168,32 @@ function MicIcon({ state }: { state: MicVisualState }) {
   );
 }
 
+function DemoNoticeFooter({ compact = false }: { compact?: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <footer className={compact ? 'mt-5 text-center' : 'mx-auto max-w-5xl px-4 pb-8 pt-2 text-center'}>
+      <p className="text-[11px] text-slate-500">
+        Demonstration prototype only — bookings do not guarantee an actual pickup.{' '}
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="font-medium text-teal-700 underline hover:text-teal-900"
+        >
+          {expanded ? 'Hide details' : 'Demo limitations'}
+        </button>
+      </p>
+      {expanded && (
+        <ul className="mx-auto mt-2 max-w-xl space-y-1 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left text-[11px] text-slate-600 shadow-xs">
+          <li>• Language understanding uses a development rule-based parser, not production ML.</li>
+          <li>• Voice recognition depends on browser and device Web Speech support (Chrome/Edge).</li>
+          <li>• Notifications are development-only (no real SMS or WhatsApp delivery).</li>
+          <li>• No real municipal vehicle tracking or payment/UPI processing is connected.</li>
+        </ul>
+      )}
+    </footer>
+  );
+}
+
 function LanguageSelector({
   selected,
   accentClass,
@@ -361,6 +387,7 @@ function LoginView({ onSuccess }: { onSuccess: (user: AuthUserDto) => void }) {
             {loading ? 'Signing in…' : 'Continue'}
           </button>
         </form>
+        <DemoNoticeFooter compact />
       </div>
     </main>
   );
@@ -917,9 +944,7 @@ function ResidentDashboard({
         </section>
       </main>
 
-      <footer className="pb-6 text-center text-[11px] text-slate-400">
-        BinG Dev Preview · Browser Speech & Local Rule NLU
-      </footer>
+      <DemoNoticeFooter />
     </div>
   );
 }
@@ -1378,9 +1403,7 @@ function CollectorDashboard({
         </div>
       </main>
 
-      <footer className="pb-6 text-center text-[11px] text-slate-400">
-        BinG Dev Preview · Browser Speech & Local Rule NLU
-      </footer>
+      <DemoNoticeFooter />
     </div>
   );
 }

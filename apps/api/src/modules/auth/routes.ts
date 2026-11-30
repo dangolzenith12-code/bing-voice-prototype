@@ -38,20 +38,22 @@ function assertCookieRequestOrigin(
 }
 
 function setRefreshCookie(reply: FastifyReply, refreshToken: string, config: AppConfig): void {
+  const isProd = config.NODE_ENV === 'production';
   reply.setCookie(REFRESH_COOKIE_NAME, refreshToken, {
     httpOnly: true,
-    sameSite: 'lax',
-    secure: config.NODE_ENV === 'production',
+    sameSite: isProd ? 'none' : 'lax',
+    secure: isProd,
     path: '/api/v1/auth',
     maxAge: config.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60,
   });
 }
 
 function clearRefreshCookie(reply: FastifyReply, config: AppConfig): void {
+  const isProd = config.NODE_ENV === 'production';
   reply.clearCookie(REFRESH_COOKIE_NAME, {
     httpOnly: true,
-    sameSite: 'lax',
-    secure: config.NODE_ENV === 'production',
+    sameSite: isProd ? 'none' : 'lax',
+    secure: isProd,
     path: '/api/v1/auth',
   });
 }
@@ -67,6 +69,13 @@ export async function registerAuthRoutes(
     .filter(Boolean);
 
   app.post('/auth/register/resident', async (request, reply) => {
+    if (!deps.config.PUBLIC_REGISTRATION_ENABLED) {
+      throw new AppError(
+        403,
+        'REGISTRATION_DISABLED',
+        'Public registration is disabled on this demo instance; please use a demo account.',
+      );
+    }
     const input = RegisterResidentSchema.parse(request.body);
     const result = await service.registerResident(input, request.headers['user-agent']);
     setRefreshCookie(reply, result.refreshToken, deps.config);
@@ -77,6 +86,13 @@ export async function registerAuthRoutes(
   });
 
   app.post('/auth/register/collector', async (request, reply) => {
+    if (!deps.config.PUBLIC_REGISTRATION_ENABLED) {
+      throw new AppError(
+        403,
+        'REGISTRATION_DISABLED',
+        'Public collector registration is disabled on this demo instance; please use the demo collector account.',
+      );
+    }
     const input = RegisterCollectorSchema.parse(request.body);
     const result = await service.registerCollector(input, request.headers['user-agent']);
     setRefreshCookie(reply, result.refreshToken, deps.config);
@@ -86,15 +102,19 @@ export async function registerAuthRoutes(
     });
   });
 
-  app.post('/auth/login', async (request, reply) => {
-    const input = LoginSchema.parse(request.body);
-    const result = await service.login(input, request.headers['user-agent']);
-    setRefreshCookie(reply, result.refreshToken, deps.config);
-    return reply.status(200).send({
-      accessToken: result.accessToken,
-      user: result.user,
-    });
-  });
+  app.post(
+    '/auth/login',
+    { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const input = LoginSchema.parse(request.body);
+      const result = await service.login(input, request.headers['user-agent']);
+      setRefreshCookie(reply, result.refreshToken, deps.config);
+      return reply.status(200).send({
+        accessToken: result.accessToken,
+        user: result.user,
+      });
+    },
+  );
 
   app.post('/auth/refresh', async (request, reply) => {
     assertCookieRequestOrigin(request, allowedOrigins, deps.config.NODE_ENV);

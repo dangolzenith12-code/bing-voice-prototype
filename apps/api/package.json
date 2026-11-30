@@ -10,8 +10,10 @@
     "start": "node dist/server.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
+    "db:migrate:prod": "node dist/db/migrate.js",
     "seed:admin": "tsx src/cli/seed-admin.ts",
     "seed:mvp": "tsx src/cli/seed-mvp.ts",
+    "seed:mvp:prod": "node dist/cli/seed-mvp.js",
     "test": "npm run build && node --test --test-reporter=spec dist/tests/*.test.js"
   },
   "dependencies": {

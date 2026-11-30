@@ -17,7 +17,7 @@ export function loadWorkspaceEnv(): void {
 
 const ConfigSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  HOST: z.string().default('127.0.0.1'),
+  HOST: z.string().optional(),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   DATABASE_URL: z
     .string()
@@ -33,12 +33,23 @@ const ConfigSchema = z.object({
   JWT_ACCESS_TTL: z.string().default('15m'),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(14),
   RATE_LIMIT_MAX: z.coerce.number().int().min(10).default(120),
+  ALLOW_DEMO_SEED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  PUBLIC_REGISTRATION_ENABLED: z.enum(['true', 'false']).optional(),
   STT_PROVIDER: z.enum(['mock']).default('mock'),
   NLU_PROVIDER: z.enum(['local-rule', 'mock']).default('local-rule'),
   NOTIFICATION_ADAPTER: z.enum(['devlog']).default('devlog'),
 });
 
-export type AppConfig = z.infer<typeof ConfigSchema>;
+export type AppConfig = Omit<
+  z.infer<typeof ConfigSchema>,
+  'HOST' | 'PUBLIC_REGISTRATION_ENABLED'
+> & {
+  HOST: string;
+  PUBLIC_REGISTRATION_ENABLED: boolean;
+};
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   loadWorkspaceEnv();
@@ -47,5 +58,25 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     const issues = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
     throw new Error(`Invalid application configuration: ${issues}`);
   }
-  return parsed.data;
+  const data = parsed.data;
+  const host = data.HOST ?? (data.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
+  const publicRegistrationEnabled =
+    data.PUBLIC_REGISTRATION_ENABLED !== undefined
+      ? data.PUBLIC_REGISTRATION_ENABLED === 'true'
+      : data.NODE_ENV !== 'production';
+
+  if (data.NODE_ENV === 'production') {
+    const origins = data.CORS_ORIGIN.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (origins.length === 0 || origins.includes('*')) {
+      throw new Error('In production, CORS_ORIGIN must list explicit frontend origins (not *)');
+    }
+  }
+
+  return {
+    ...data,
+    HOST: host,
+    PUBLIC_REGISTRATION_ENABLED: publicRegistrationEnabled,
+  };
 }

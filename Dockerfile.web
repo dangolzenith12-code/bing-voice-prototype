@@ -1,0 +1,28 @@
+FROM node:24-alpine AS builder
+
+WORKDIR /app
+
+ARG VITE_API_BASE_URL=/api/v1
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+
+COPY package.json package-lock.json tsconfig.base.json ./
+COPY packages/shared/package.json packages/shared/tsconfig.json ./packages/shared/
+COPY packages/shared/src ./packages/shared/src
+COPY apps/web/package.json apps/web/tsconfig.json apps/web/vite.config.ts apps/web/index.html ./apps/web/
+COPY apps/web/src ./apps/web/src
+
+RUN npm ci --workspace @bing/shared --workspace @bing/web --include-workspace-root
+RUN npm --workspace @bing/shared run build && npm --workspace @bing/web run build
+
+FROM node:24-alpine AS runner
+
+WORKDIR /app
+ENV NODE_ENV=production
+
+COPY --from=builder /app/apps/web/dist ./apps/web/dist
+COPY --from=builder /app/apps/web/server.mjs ./apps/web/server.mjs
+COPY --from=builder /app/apps/web/package.json ./apps/web/package.json
+
+EXPOSE 3000
+
+CMD ["node", "apps/web/server.mjs"]

@@ -26,6 +26,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   const providers = createProviders(config, options.providers);
 
   const app = Fastify({
+    trustProxy: true,
     logger:
       options.logger === false
         ? false

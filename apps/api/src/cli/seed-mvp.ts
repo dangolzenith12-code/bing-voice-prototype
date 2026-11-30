@@ -29,8 +29,10 @@ export async function seedMvpDemoAccounts(
     collectorPassword?: string;
   },
 ): Promise<SeedMvpResult> {
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('Development demo accounts must never be seeded in production');
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_SEED !== 'true') {
+    throw new Error(
+      'Set ALLOW_DEMO_SEED=true explicitly if intentionally seeding demonstration accounts in production',
+    );
   }
 
   const residentEmail = (options?.residentEmail ?? 'resident@bing.local').toLowerCase();
@@ -71,11 +73,11 @@ export async function seedMvpDemoAccounts(
         .insert(addresses)
         .values({
           residentId: residentRow!.id,
-          label: 'Home',
-          flatOrHouse: 'Flat 204',
-          streetLine: '12th Main Road, HAL 2nd Stage',
+          label: 'Demo Home Address',
+          flatOrHouse: 'Demo Flat 204',
+          streetLine: '12th Main Sample Road (Demo)',
           wardOrArea: 'Indiranagar',
-          landmark: 'Near BDA Complex',
+          landmark: 'Near BDA Complex (Demo)',
           city: 'Bengaluru',
           pincode: '560038',
           isDefault: true,
@@ -103,11 +105,11 @@ export async function seedMvpDemoAccounts(
       if (existingAddresses.length === 0) {
         await tx.insert(addresses).values({
           residentId: residentRow.id,
-          label: 'Home',
-          flatOrHouse: 'Flat 204',
-          streetLine: '12th Main Road, HAL 2nd Stage',
+          label: 'Demo Home Address',
+          flatOrHouse: 'Demo Flat 204',
+          streetLine: '12th Main Sample Road (Demo)',
           wardOrArea: 'Indiranagar',
-          landmark: 'Near BDA Complex',
+          landmark: 'Near BDA Complex (Demo)',
           city: 'Bengaluru',
           pincode: '560038',
           isDefault: true,
@@ -137,8 +139,8 @@ export async function seedMvpDemoAccounts(
       await tx.insert(collectorProfiles).values({
         userId: collectorRow!.id,
         fullName: 'Ravi Kumar (Demo Collector)',
-        vehicleType: 'Auto Tipper',
-        vehicleNumber: 'KA01AB1234',
+        vehicleType: 'Auto Tipper (Demo)',
+        vehicleNumber: 'KA01DEMO1',
         identityDocType: 'DL',
         identityDocLast4: '1234',
         verificationStatus: 'APPROVED',

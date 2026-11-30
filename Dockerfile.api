@@ -1,0 +1,18 @@
+FROM node:24-alpine
+
+WORKDIR /app
+
+COPY package.json package-lock.json tsconfig.base.json ./
+COPY packages/shared/package.json packages/shared/tsconfig.json ./packages/shared/
+COPY packages/shared/src ./packages/shared/src
+COPY apps/api/package.json apps/api/tsconfig.json apps/api/drizzle.config.ts ./apps/api/
+COPY apps/api/src ./apps/api/src
+COPY apps/api/drizzle ./apps/api/drizzle
+
+RUN npm ci --workspace @bing/shared --workspace @bing/api --include-workspace-root
+RUN npm --workspace @bing/shared run build && npm --workspace @bing/api run build
+
+ENV NODE_ENV=production
+EXPOSE 4000
+
+CMD ["sh", "-c", "npm --workspace @bing/api run db:migrate:prod && npm --workspace @bing/api run start"]
