@@ -15,4 +15,4 @@ RUN npm --workspace @bing/shared run build && npm --workspace @bing/api run buil
 ENV NODE_ENV=production
 EXPOSE 4000
 
-CMD ["sh", "-c", "npm --workspace @bing/api run db:migrate:prod && npm --workspace @bing/api run start"]
+CMD ["sh", "-c", "npm --workspace @bing/api run db:migrate:prod && { [ \"$ALLOW_DEMO_SEED\" != \"true\" ] || npm --workspace @bing/api run seed:mvp:prod; } && npm --workspace @bing/api run start"]
