@@ -25,7 +25,11 @@ BinG is a voice-first household waste-pickup coordinator for Bengaluru. Resident
 
 Built for Scaler Build for Bharat, Round 2 (voice-first prototype for India).
 
-**Live demo:** https://<username>.github.io/bing-voice-prototype/
+## 🌐 Live Demo
+
+**[Open BinG Live Demo](https://bing-web-production.up.railway.app)**
+
+> BinG is currently available as a public demonstration prototype. It does not dispatch real waste collection services.
 
 ## What it does
 
