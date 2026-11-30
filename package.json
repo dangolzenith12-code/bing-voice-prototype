@@ -1,0 +1,25 @@
+{
+  "name": "bing-platform",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "db:up": "docker-compose up -d",
+    "db:down": "docker-compose down",
+    "db:logs": "docker-compose logs -f postgres",
+    "db:generate": "npm --workspace @bing/api run db:generate",
+    "db:migrate": "npm --workspace @bing/api run db:migrate",
+    "seed:admin": "npm --workspace @bing/api run seed:admin",
+    "seed:mvp": "npm --workspace @bing/api run seed:mvp",
+    "dev:api": "npm --workspace @bing/api run dev",
+    "dev:web": "npm --workspace @bing/web run dev",
+    "build": "npm --workspace @bing/shared run build && npm --workspace @bing/api run build && npm --workspace @bing/web run build",
+    "typecheck": "npm --workspace @bing/shared run typecheck && npm --workspace @bing/api run typecheck && npm --workspace @bing/web run typecheck",
+    "test": "npm --workspace @bing/shared run test && npm --workspace @bing/api run test",
+    "test:prototype": "node --test --test-reporter=spec tests/parser.test.mjs"
+  }
+}

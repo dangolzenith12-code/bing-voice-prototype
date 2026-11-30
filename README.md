@@ -1,4 +1,25 @@
-# BinG Voice Prototype
+# BinG — Household Waste Pickup Platform & Voice Prototype
+
+> **New Full-Stack MVP Available:** This repository now contains both the full-stack voice-first **BinG MVP** (`apps/web`, `apps/api`, `packages/shared`, PostgreSQL 16 via Docker) **and** the original zero-dependency single-file prototype (`index.html`, `tests/parser.test.mjs`) preserved below.
+>
+> - **Start & Local Setup Guide:** [`docs/LOCAL_DEV.md`](docs/LOCAL_DEV.md)
+> - **Technical Architecture & Decisions:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) · [`docs/DECISIONS.md`](docs/DECISIONS.md)
+>
+> **Quick Start (MVP):**
+> ```bash
+> cp .env.example .env            # set a 32+ char JWT_SECRET
+> npm install
+> docker-compose up -d            # or: docker compose up -d
+> npm run db:migrate
+> npm run seed:mvp
+> npm run dev:api                 # Terminal 1 (http://127.0.0.1:4000)
+> npm run dev:web                 # Terminal 2 (http://127.0.0.1:5173)
+> ```
+> Demo logins: Resident `resident@bing.local` / `ResidentDemo123!` · Collector `collector@bing.local` / `CollectorDemo123!`
+
+---
+
+# BinG Voice Prototype (Original Standalone Reference)
 
 BinG is a voice-first household waste-pickup coordinator for Bengaluru. Residents book an evening pickup by speaking in English, Hindi, Kannada or mixed speech. Collectors accept stops by voice. Nobody fills a form.
 

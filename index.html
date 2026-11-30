@@ -13,6 +13,7 @@ h1{margin:0;font-size:28px;color:var(--pri);letter-spacing:-.5px}
 .seg{display:flex;border:1.5px solid var(--pri);border-radius:12px;overflow:hidden}
 .seg button{border:0;background:#fff;color:var(--pri);padding:0 14px;font-weight:600}
 .seg button[aria-pressed=true]{background:var(--pri);color:#fff}
+.seg.lang{width:100%}.seg.lang button{flex:1;padding:0 8px;font-size:14px}
 .badge,.pill{background:var(--yb);color:var(--yt);border-radius:20px;padding:6px 12px;font-size:14px}
 .pill{font-weight:700;min-width:48px;text-align:center}
 main{display:flex;flex-direction:column;align-items:center;gap:10px}
@@ -53,6 +54,7 @@ main{display:flex;flex-direction:column;align-items:center;gap:10px}
  <div class="r1"><h1>BinG</h1>
   <div class="seg" role="group" aria-label="Mode"><button id="mRes" aria-pressed="true">Resident</button><button id="mCol" aria-pressed="false">Collector</button></div></div>
  <div class="r2" style="margin-top:8px"><span class="badge">Flat 204, Indiranagar 12th Main</span><span id="langPill" class="pill">EN</span></div>
+ <div id="langSel" class="seg lang" role="group" aria-label="Voice language" style="margin-top:8px"><button id="lEn" data-lang="en" aria-pressed="true">English</button><button id="lHi" data-lang="hi" aria-pressed="false">हिन्दी</button><button id="lKn" data-lang="kn" aria-pressed="false">ಕನ್ನಡ</button></div>
 </header>
 <main>
  <button id="mic" aria-label="Tap to speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg></button>
@@ -69,131 +71,224 @@ main{display:flex;flex-direction:column;align-items:center;gap:10px}
 // ---------- Phase 0: state, vocabulary, strings ----------
 const state={mode:'resident',lang:'en',booking:{wet:0,dry:0,unknown:0,time:null,address:'Flat 204, Indiranagar 12th Main',status:'none',collector:null,eta:null,fee:15},stop:null,awaiting:null,failCount:0,noiseSim:false};
 const WASTE_MAP={};
-[['wet','wet geela geeli gila hasi hase गीला गीली ಹಸಿ'],['dry','dry sookha sukha ona plastic paper सूखा सूखी ಒಣ']].forEach(([k,s])=>s.split(' ').forEach(w=>WASTE_MAP[w]=k));
+[['wet','wet geela geeli geele gila gile hasi hase गीला गीली गीले गिला गिली गिले वेट ಹಸಿ ವೆಟ್ ವೇಟ್'],['dry','dry sookha sookhe sukha sukhe ona plastic paper सूखा सूखी सूखे सुखा सुखी सुखे ड्राई प्लास्टिक पेपर ಒಣ ಡ್ರೈ ಪ್ಲಾಸ್ಟಿಕ್ ಪೇಪರ್']].forEach(([k,s])=>s.split(' ').forEach(w=>WASTE_MAP[w]=k));
 const NUM_WORDS={};
-(a=>{for(let i=0;i<a.length;i+=2)NUM_WORDS[a[i]]=+a[i+1]})('one 1 two 2 three 3 four 4 five 5 six 6 seven 7 eight 8 nine 9 ten 10 a 1 an 1 ek 1 do 2 teen 3 char 4 paanch 5 chhe 6 saat 7 aath 8 nau 9 das 10 ondu 1 eradu 2 mooru 3 naalku 4 aidu 5 aaru 6 elu 7 entu 8 ombattu 9 hattu 10 एक 1 दो 2 तीन 3 चार 4 पांच 5 छह 6 सात 7 आठ 8 नौ 9 दस 10 ಒಂದು 1 ಎರಡು 2 ಮೂರು 3 ನಾಲ್ಕು 4 ಐದು 5'.split(' '));
-const HI_WORDS='subah shaam sham gaadi gayi geela geeli sookha baje haan nahi kar jana kya raat aaya mera'.split(' ');
-const KN_WORDS='kasa maadi sari beku thagothini tagothini hasi ona yaavaga bandhitha ondu eradu mooru naalku aidu aaru elu entu ombattu hattu houdu illa beda ratri sanje'.split(' ');
+(a=>{for(let i=0;i<a.length;i+=2)NUM_WORDS[a[i]]=+a[i+1]})('one 1 two 2 three 3 four 4 five 5 six 6 seven 7 eight 8 nine 9 ten 10 a 1 an 1 ek 1 do 2 teen 3 char 4 chaar 4 paanch 5 panch 5 chhe 6 che 6 saat 7 sat 7 aath 8 ath 8 nau 9 das 10 ondu 1 eradu 2 yeradu 2 mooru 3 muru 3 naalku 4 nalku 4 aidu 5 eydu 5 aaru 6 elu 7 yelu 7 entu 8 yentu 8 ombattu 9 ombhattu 9 hattu 10 एक 1 दो 2 तीन 3 चार 4 पांच 5 पाँच 5 छह 6 सात 7 आठ 8 नौ 9 दस 10 ಒಂದು 1 ಎರಡು 2 ಮೂರು 3 ನಾಲ್ಕು 4 ಐದು 5 ಆರು 6 ಏಳು 7 ಎಂಟು 8 ಒಂಬತ್ತು 9 ಹತ್ತು 10'.split(' '));
+const KN_HALF={ಒಂದೂವರೆ:1,ಎರಡೂವರೆ:2,ಮೂರುವರೆ:3,ನಾಲ್ಕೂವರೆ:4,ಐದೂವರೆ:5,ಆರುವರೆ:6,ಏಳೂವರೆ:7,ಎಂಟೂವರೆ:8,ಎಂಟುವರೆ:8,ಒಂಬತ್ತೂವರೆ:9,ಹತ್ತೂವರೆ:10};
+const HI_WORDS='subah subha shaam sham gaadi gadi gayi gai geela geeli geele gila sookha sukha sookhe baje haan nahi kar jana kya raat aaya mera chahiye bhejo theek hai aaj kal pakka aur kachra kachara kooda kuda uthao utha uthwana hatao hatana ghar lene karo'.split(' ');
+const KN_WORDS='kasa kasada maadi sari beku thagothini tagothini tagoltini thagoltini hasi ona yaavaga bandhitha banditha bandideya hoytha hoyta thagond hogi raddu ondu eradu yeradu mooru muru naalku nalku aidu eydu aaru elu yelu entu yentu ombattu ombhattu hattu houdu illa beda ratri sanje gante gantege mane maneya kalisi kaluhisi tegedukolli tegedukond tegeyiri banni barabahuda aaythu oppige sangrahisi'.split(' ');
+const EN_WORDS='book pickup schedule collect confirm cancel change update wet dry bag bags outside flat street van truck garbage trash waste rubbish bins empty dispose remove morning evening night passed pass missed one two three four five six seven eight nine ten'.split(' ');
 const INTENT_WORDS={};
 Object.entries({
-confirm:'confirm|yes|ok|okay|book it|haan|ha|book kar do|kar do|pakka|sari maadi|sari|houdu|confirm maadi|हाँ|हां|कन्फर्म|ಕನ್ಫರ್ಮ್|ಹೌದು|ಸರಿ',
-cancel:'cancel|forget it|cancel kar|rehne do|nahi chahiye|raddu|cancel maadi|beda',
-yes:'yes|yeah|sure|haan|ji|theek hai|houdu|sari|ha|हाँ|हां|ಹೌದು',
-no:'no|nope|nahi|mat|illa|beda|नहीं|ಇಲ್ಲ',
-van:'van|truck|garbage|pass|passed|came|gaadi|aaya|nikal gayi|bandhitha|hoytha|गाड़ी|ವಾಹನ',
-book:'book|pickup|schedule|collect|le jana|leke jao|bula do|pickup maadi|tegedukond hogi',
-accept:'accept|take it|le lunga|accept kar|thagothini|tagothini|sari|haan|एक्सेप्ट|ತಗೋತೀನಿ',
-skip:'skip|chhod do|beda|nahi'}).forEach(([k,v])=>INTENT_WORDS[k]=v.split('|'));
+confirm:'confirm|yes|ok|okay|book it|go ahead|sounds good|lock it in|that works|looks good|proceed|done|sure|perfect|fine|do it|haan|ha|book kar do|kar do|pakka|sari maadi|sari|houdu|confirm maadi|हाँ|हां|कन्फर्म|ठीक है|हाँ ठीक है|चलो ठीक है|बिल्कुल|पक्का बुक कर दो|बुक कर दो|कर दो|पक्का|सही है|ಕನ್ಫರ್ಮ್|ಕನ್ಫರ್ಮ್ ಮಾಡಿ|ಹೌದು|ಸರಿ|ಸರಿ ಮಾಡಿ|ಸರಿಯಾಗಿದೆ|ಆಯ್ತು|ಒಪ್ಪಿಗೆ|ಬುಕ್ ಮಾಡಿ|ಮಾಡಿ',
+cancel:'cancel|forget it|never mind|nevermind|call it off|abort|drop it|stop pickup|stop the pickup|not needed|no longer need|cancel kar|rehne do|nahi chahiye|mat aao|raddu|cancel maadi|beda|barabedi|कैंसल करो|कैंसल|रद्द कर दो|रद्द करो|रद्द|पिकअप कैंसल करो|रहने दो|नहीं चाहिए|मत आओ|बंद करो|ಕ್ಯಾನ್ಸಲ್ ಮಾಡಿ|ಕ್ಯಾನ್ಸಲ್|ರದ್ದು ಮಾಡಿ|ರದ್ದು|ಪಿಕಪ್ ಕ್ಯಾನ್ಸಲ್ ಮಾಡಿ|ಬರಬೇಡಿ|ಬೇಕಾಗಿಲ್ಲ|ಬೇಡ',
+yes:'yes|yeah|sure|haan|ji|theek hai|houdu|sari|ha|हाँ|हां|ठीक है|ಹೌದು|ಸರಿ|ಆಯ್ತು',
+no:'no|nope|nahi|mat|illa|beda|नहीं|ಇಲ್ಲ|ಬೇಡ',
+van:'van|truck|lorry|vehicle|gaadi|gadi|aaya|nikal gayi|bandhitha|banditha|bandideya|hoytha|hoyta|kasada gaadi|kasa gaadi|गाड़ी|कचरा गाड़ी|ट्रक|लारी|ವಾಹನ|ಕಸದ ಗಾಡಿ|ಕಸ ಗಾಡಿ|ಗಾಡಿ|ವ್ಯಾನ್|ಬಂತಾ|ಬಂದಿದೆಯಾ|ಹೋಯ್ತಾ',
+book:'book|pickup|pick up|picked up|schedule|collect|le jana|leke jao|bula do|pickup maadi|tegedukond hogi|kasa tegedukolli|kasa thagond hogi|thagond hogi|मेरा कचरा ले जाओ|कचरा उठाओ|पिकअप बुक करो|ले जाओ|ले जाना|पिकअप|बुक करो|ನನ್ನ ಕಸ ತೆಗೆದುಕೊಂಡು ಹೋಗಿ|ಕಸ ತೆಗೆದುಕೊಳ್ಳಿ|ಪಿಕಪ್ ಬುಕ್ ಮಾಡಿ|ತೆಗೆದುಕೊಂಡು ಹೋಗಿ|ತೆಗೆದುಕೊಳ್ಳಿ|ತಗೊಂಡು ಹೋಗಿ|ಪಿಕಪ್',
+accept:'accept|take it|i will take it|ill take it|got it|on it|will do|pick it up|added|count me in|okay|ok|yes|sure|le lunga|kar lunga|accept kar|thagothini|tagothini|thagoltini|tagoltini|thagotini|tagotini|sari|haan|एक्सेप्ट|एक्सेप्ट करो|ले लूंगा|कर लूंगा|स्वीकार है|हाँ|हां|ठीक है|ತಗೋತೀನಿ|ತಗೋತಿನಿ|ತಗೋಳ್ತೀನಿ|ತಗೊಳ್ಳುತ್ತೇನೆ|ನಾನು ತಗೋತೀನಿ|ಅಕ್ಸೆಪ್ಟ್|ಎಕ್ಸೆಪ್ಟ್|ಸ್ವೀಕರಿಸಿ|ಸರಿ|ಹೌದು|ಆಯ್ತು|ಮಾಡ್ತೀನಿ',
+skip:'skip|pass|next|unable|not me|leave it|drop it|cant|cannot|chhod do|chhodo|chodo|aage badho|beda|nahi|bidi|bittubidi|स्किप|छोड़ दो|छोड़ो|मत लो|आगे बढ़ो|पास करो|नहीं|ಬೇಡ|ಇಲ್ಲ|ಸ್ಕಿಪ್|ಬಿಡಿ|ಬಿಟ್ಟುಬಿಡಿ|ಮುಂದಕ್ಕೆ|ಆಗಲ್ಲ'}).forEach(([k,v])=>INTENT_WORDS[k]=v.split('|'));
 const STRINGS={
 en:{preview:'Got it—{bags} outside Flat 204 at {time} today for ₹15. Say ‘confirm’ to book, or tell me what to change.',
 booked:'Booked! Batched with 3 neighbors on 12th Main. Ramesh will pick up at {time}, and ₹15 will auto-pay via UPI once collected.',
 vanStatus:'Yes, neighbors reported the municipal van passed 12th Main at 7:40 AM. Want to schedule an evening pickup instead?',
 askSlot:'Sure—what time this evening, and how many wet or dry bags?',
+askTime:'Got {bags}—what time this evening should Ramesh pick up?',
+askBags:'Got {time}—how many wet or dry bags do you have?',
+askChange:'What would you like to change—the pickup time or bag count?',
 changedTime:'Changed to {time} for Flat 204. Say ‘confirm’ to lock it in.',
 changedBags:'Updated to {bags} for Flat 204. Say ‘confirm’ to lock it in.',
 cancelled:'Cancelled. Tell me if you want to book again.',
 noise:'There is too much background noise—could you repeat your pickup time and bag count?',
 didntGet:'Sorry, I didn’t catch that. Try ‘book a pickup’ or ‘did the van pass?’',
+collectorDidntGet:'Sorry, I didn’t catch that. Say ‘accept’ or ‘skip’.',
 okNoPickup:'Okay. I’m here if you need a pickup.',
 stopNew:'New stop: Flat 204, {bags} at {time}. Say ‘accept’ to add to your route.',
 accepted:'Added to your {time} route.',skipped:'Skipped.',
 noSupport:'Voice is not supported in this browser. Use the chips or type.',
-micBlocked:'Microphone blocked. Use the chips or type.',tapHint:'Tap the mic and speak.'},
+micBlocked:'Microphone permission is blocked. Allow microphone access in browser site settings and reload, or use the chips or type.',
+noMic:'No working microphone was found. Check your microphone, or use the chips or type.',
+langUnsupported:'Voice recognition is not supported for this language here. Use the chips or type.',
+tapHint:'Tap the mic and speak.'},
 hi:{preview:'ठीक है—{bags} फ्लैट 204 के बाहर आज {time}, ₹15 में। बुक करने के लिए ‘कन्फर्म’ बोलें, या बदलाव बताएं।',
 booked:'बुक हो गया! 12th Main पर 3 पड़ोसियों के साथ जोड़ा गया। रमेश {time} पिकअप करेंगे, और कलेक्शन के बाद ₹15 UPI से अपने-आप कट जाएगा।',
 vanStatus:'हाँ, पड़ोसियों ने बताया कि नगरपालिका की गाड़ी 12th Main से सुबह 7:40 बजे निकल गई। क्या शाम का पिकअप शेड्यूल करूँ?',
 askSlot:'ज़रूर—आज शाम किस समय, और कितने गीले या सूखे बैग?',
+askTime:'ठीक है, {bags}—आज शाम किस समय पिकअप रखूँ?',
+askBags:'ठीक है, {time}—कितने गीले या सूखे बैग हैं?',
+askChange:'क्या बदलना है—पिकअप का समय या बैग की संख्या?',
 changedTime:'फ्लैट 204 के लिए {time} कर दिया। पक्का करने के लिए ‘कन्फर्म’ बोलें।',
 changedBags:'फ्लैट 204 के लिए {bags} कर दिया। पक्का करने के लिए ‘कन्फर्म’ बोलें।',
 cancelled:'रद्द कर दिया। दोबारा बुक करना हो तो बताइए।',
 noise:'आसपास बहुत शोर है—क्या आप पिकअप का समय और बैग की संख्या दोबारा बोल सकते हैं?',
 didntGet:'माफ़ कीजिए, समझ नहीं आया। ‘पिकअप बुक करो’ या ‘गाड़ी आई क्या’ बोलें।',
+collectorDidntGet:'माफ़ कीजिए, समझ नहीं आया। ‘एक्सेप्ट’ या ‘स्किप’ बोलें।',
 okNoPickup:'ठीक है। पिकअप चाहिए तो बताइए।',
 stopNew:'नया स्टॉप: फ्लैट 204, {bags}, {time}। रूट में जोड़ने के लिए ‘एक्सेप्ट’ बोलें।',
-accepted:'आपके {time} के रूट में जोड़ दिया।',skipped:'छोड़ दिया।'},
+accepted:'आपके {time} के रूट में जोड़ दिया।',skipped:'छोड़ दिया।',
+noSupport:'इस ब्राउज़र में वॉइस सपोर्ट उपलब्ध नहीं है। चिप्स का उपयोग करें या टाइप करें।',
+micBlocked:'माइक्रोफ़ोन की अनुमति ब्लॉक है। ब्राउज़र साइट सेटिंग्स में अनुमति दें और रीलोड करें, या चिप्स और टाइपिंग का उपयोग करें।',
+noMic:'कोई कार्यशील माइक्रोफ़ोन नहीं मिला। माइक जांचें, या चिप्स और टाइपिंग का उपयोग करें।',
+langUnsupported:'इस भाषा के लिए वॉइस पहचान उपलब्ध नहीं है। कृपया चिप्स का उपयोग करें या टाइप करें।',
+tapHint:'माइक टैप करें और बोलें।'},
 kn:{preview:'ಸರಿ—{bags} ಫ್ಲ್ಯಾಟ್ 204 ಹೊರಗೆ ಇಂದು {time}, ₹15. ಬುಕ್ ಮಾಡಲು ‘ಕನ್ಫರ್ಮ್’ ಎನ್ನಿ, ಅಥವಾ ಬದಲಾವಣೆ ತಿಳಿಸಿ.',
 booked:'ಬುಕ್ ಆಯಿತು! 12th Main ನ 3 ನೆರೆಹೊರೆಯವರೊಂದಿಗೆ ಸೇರಿಸಲಾಗಿದೆ. ರಮೇಶ್ {time} ಪಿಕಪ್ ಮಾಡುತ್ತಾರೆ, ಸಂಗ್ರಹಿಸಿದ ನಂತರ ₹15 UPI ಮೂಲಕ ತಾನಾಗಿ ಪಾವತಿ ಆಗುತ್ತದೆ.',
 vanStatus:'ಹೌದು, ನೆರೆಹೊರೆಯವರ ಪ್ರಕಾರ ಪಾಲಿಕೆ ವಾಹನ 12th Main ಅನ್ನು ಬೆಳಿಗ್ಗೆ 7:40ಕ್ಕೆ ದಾಟಿದೆ. ಬದಲಿಗೆ ಸಂಜೆ ಪಿಕಪ್ ಬುಕ್ ಮಾಡಲೇ?',
 askSlot:'ಸರಿ—ಇಂದು ಸಂಜೆ ಎಷ್ಟು ಗಂಟೆಗೆ, ಎಷ್ಟು ಹಸಿ ಅಥವಾ ಒಣ ಬ್ಯಾಗ್?',
-changedTime:'ಫ್ಲ್ಯಾಟ್ 204 ಗೆ {time} ಗೆ ಬದಲಾಯಿಸಿದೆ. ಖಚಿತಪಡಿಸಲು ‘ಕನ್ಫರ್ಮ್’ ಎನ್ನಿ.',
+askTime:'ಸರಿ, {bags}—ಇಂದು ಸಂಜೆ ಎಷ್ಟು ಗಂಟೆಗೆ ಪಿಕಪ್ ಮಾಡಬೇಕು?',
+askBags:'ಸರಿ, {time}—ಎಷ್ಟು ಹಸಿ ಅಥವಾ ಒಣ ಬ್ಯಾಗ್ ಇವೆ?',
+askChange:'ಏನು ಬದಲಾಯಿಸಬೇಕು—ಪಿಕಪ್ ಸಮಯವೇ ಅಥವಾ ಬ್ಯಾಗ್ ಸಂಖ್ಯೆಯೇ?',
+changedTime:'ಫ್ಲ್ಯಾಟ್ 204 ಗೆ {time} ಬದಲಾಯಿಸಿದೆ. ಖಚಿತಪಡಿಸಲು ‘ಕನ್ಫರ್ಮ್’ ಎನ್ನಿ.',
 changedBags:'ಫ್ಲ್ಯಾಟ್ 204 ಗೆ {bags} ಎಂದು ಬದಲಾಯಿಸಿದೆ. ಖಚಿತಪಡಿಸಲು ‘ಕನ್ಫರ್ಮ್’ ಎನ್ನಿ.',
 cancelled:'ರದ್ದು ಮಾಡಲಾಗಿದೆ. ಮತ್ತೆ ಬುಕ್ ಮಾಡಬೇಕಾದರೆ ಹೇಳಿ.',
 noise:'ಸುತ್ತಲೂ ತುಂಬಾ ಗದ್ದಲವಿದೆ—ದಯವಿಟ್ಟು ಪಿಕಪ್ ಸಮಯ ಮತ್ತು ಬ್ಯಾಗ್ ಸಂಖ್ಯೆ ಮತ್ತೊಮ್ಮೆ ಹೇಳಿ.',
 didntGet:'ಕ್ಷಮಿಸಿ, ಅರ್ಥವಾಗಲಿಲ್ಲ. ‘ಪಿಕಪ್ ಬುಕ್ ಮಾಡಿ’ ಅಥವಾ ‘ವಾಹನ ಬಂತಾ’ ಎನ್ನಿ.',
+collectorDidntGet:'ಕ್ಷಮಿಸಿ, ಅರ್ಥವಾಗಲಿಲ್ಲ. ‘ತಗೋತೀನಿ’ ಅಥವಾ ‘ಬೇಡ’ ಎನ್ನಿ.',
 okNoPickup:'ಸರಿ. ಪಿಕಪ್ ಬೇಕಾದರೆ ಹೇಳಿ.',
 stopNew:'ಹೊಸ ಸ್ಟಾಪ್: ಫ್ಲ್ಯಾಟ್ 204, {bags}, {time}. ನಿಮ್ಮ ಮಾರ್ಗಕ್ಕೆ ಸೇರಿಸಲು ‘ತಗೋತೀನಿ’ ಎನ್ನಿ.',
-accepted:'ನಿಮ್ಮ {time} ಮಾರ್ಗಕ್ಕೆ ಸೇರಿಸಲಾಗಿದೆ.',skipped:'ಬಿಟ್ಟಿದ್ದೇನೆ.'}};
+accepted:'ನಿಮ್ಮ {time} ಮಾರ್ಗಕ್ಕೆ ಸೇರಿಸಲಾಗಿದೆ.',skipped:'ಬಿಟ್ಟಿದ್ದೇನೆ.',
+noSupport:'ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ವಾಯ್ಸ್ ಬೆಂಬಲ ಲಭ್ಯವಿಲ್ಲ. ಚಿಪ್ಸ್ ಬಳಸಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.',
+micBlocked:'ಮೈಕ್ರೋಫೋನ್ ಅನುಮತಿ ಬ್ಲಾಕ್ ಆಗಿದೆ. ಬ್ರೌಸರ್ ಸೈಟ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಅನುಮತಿ ನೀಡಿ ಮರುಲೋಡ್ ಮಾಡಿ, ಅಥವಾ ಚಿಪ್ಸ್ ಮತ್ತು ಟೈಪಿಂಗ್ ಬಳಸಿ.',
+noMic:'ಕೆಲಸ ಮಾಡುವ ಮೈಕ್ರೋಫೋನ್ ಕಂಡುಬಂದಿಲ್ಲ. ಮೈಕ್ ಪರಿಶೀಲಿಸಿ, ಅಥವಾ ಚಿಪ್ಸ್ ಮತ್ತು ಟೈಪಿಂಗ್ ಬಳಸಿ.',
+langUnsupported:'ಈ ಭಾಷೆಗೆ ವಾಯ್ಸ್ ಗುರುತಿಸುವಿಕೆ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಚಿಪ್ಸ್ ಬಳಸಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.',
+tapHint:'ಮೈಕ್ ಟ್ಯಾಪ್ ಮಾಡಿ ಮತ್ತು ಮಾತನಾಡಿ.'}};
 const t=(k,p={})=>((STRINGS[state.lang]||{})[k]||STRINGS.en[k]||'').replace(/\{(\w+)\}/g,(_,n)=>p[n]??'');
 
 // ---------- Phase 2: parser (pure, no DOM) ----------
-const normalize=s=>s.toLowerCase().replace(/\b(food|kitchen) waste\b/g,'wet').replace(/[^\p{L}\p{N}\p{M}:₹]+/gu,' ').replace(/\s+/g,' ').trim();
+const normalize=s=>s.toLowerCase().replace(/\b(food|kitchen) waste\b/g,'wet').replace(/(?<!\p{L})([ap])\.m\.?(?!\p{L})/gu,'$1m').replace(/(?<!\p{L})(?:पी\.?\s*एम\.?|ಪಿ\.?\s*ಎಂ\.?)(?![\p{L}\p{M}])/gu,' pm').replace(/(?<!\p{L})(?:ए\.?\s*एम\.?|ಎ\.?\s*ಎಂ\.?)(?![\p{L}\p{M}])/gu,' am').replace(/(?<!\d)(\d{1,2})\.([0-5]\d)(?!\d)/g,'$1:$2').replace(/[^\p{L}\p{N}\p{M}:₹]+/gu,' ').replace(/\s+/g,' ').trim();
 const numOf=w=>/^\d+$/.test(w)?+w:(w in NUM_WORDS?NUM_WORDS[w]:null);
 const NW='(\\d{1,2}|'+Object.keys(NUM_WORDS).filter(w=>w!=='a'&&w!=='an').sort((a,b)=>b.length-a.length).join('|')+')';
 const BF='(?<![\\p{L}\\d:])';
-const TP=[[BF+'(\\d{1,2}):(\\d{2})\\s*(am|pm)?','hm'],[BF+'(\\d{1,2})\\s*(am|pm)(?!\\p{L})','ap'],
-[BF+NW+'\\s*(?:baje|gante|gantege|बजे|ಗಂಟೆಗೆ|ಗಂಟೆ)(?!\\p{L})','n'],
-['(?<!in the )(?<![\\p{L}])(?:raat|shaam|sham|ratri|sanje|night|evening)\\s+'+NW+'(?![\\p{L}\\d])','n'],
-[BF+NW+'\\s+in the (?:night|evening)','n']].map(([p,k])=>[new RegExp(p,'u'),k]);
+const BAG_WORDS=new Set(['bag','bags','बैग','बैग्स','ब्याग','ಬ್ಯಾಗ್','ಬ್ಯಾಗ್ಸ್']);
+const BAG_FOLLOW='(?!\\s*(?:'+Object.keys(WASTE_MAP).concat(['bag','bags','food','kitchen','बैग','ಬ್ಯಾಗ್']).join('|')+')(?!\\p{L}))';
+const KN_HALF_RE=Object.keys(KN_HALF).join('|');
+const TP=[[BF+'(\\d{1,2}):(\\d{2})\\s*(am|pm)?','hm'],
+[BF+'(\\d{1,2})\\s+([0-5]\\d)\\s*(am|pm|baje|gante|gantege|ಕ್ಕೆ|ಬಜೆ|बजे|ಗಂಟೆಗೆ|ಗಂಟೆ)(?![\\p{L}\\p{M}])','hms'],
+['(?<![\\p{L}])(?:half\\s+past|साढ़े|साढे|sadhe)\\s+'+NW+'(?:\\s*(am|pm|बजे|baje))?(?![\\p{L}\\p{M}\\d])','half'],
+[BF+'('+KN_HALF_RE+')(?:\\s*(?:ಗಂಟೆಗೆ|ಗಂಟೆ|ಕ್ಕೆ))?(?![\\p{L}\\p{M}])','knhalf'],
+[BF+'(\\d{1,2})\\s*ವರೆ(?:\\s*(?:ಗಂಟೆಗೆ|ಗಂಟೆ|ಕ್ಕೆ))?(?![\\p{L}\\p{M}])','knhalfn'],
+[BF+NW+'\\s*(am|pm)(?![\\p{L}\\p{M}])','ap'],
+[BF+NW+'\\s*(?:baje|gante|gantege|ಕ್ಕೆ|ಬಜೆ|बजे|ಗಂಟೆಗೆ|ಗಂಟೆ)(?![\\p{L}\\p{M}])','n'],
+['(?<!in the )(?<![\\p{L}])(?:raat|shaam|sham|ratri|sanje|night|evening|tonight|शाम|रात|रात्रि|ಸಂಜೆ|ರಾತ್ರಿ)\\s+(?:at\\s+)?'+NW+'(?![\\p{L}\\d])'+BAG_FOLLOW,'n'],
+[BF+NW+'\\s+(?:in the (?:night|evening)|tonight)','n'],
+['(?<![\\p{L}])(?:book|pickup|pick up|schedule|collect|change|shift|move|reschedule|update|make it)\\b[^\\n]*?\\b((?:at|(?<!\\d\\s)to)\\s+(\\d{1,2}))(?![\\p{L}\\d:])'+BAG_FOLLOW+'(?!\\s*(?:th|st|nd|rd|cross|main|block|phase|stage|sector|floor|flat|road|street|min|mins|minute|minutes|hour|hours)\\b)','ctx']].map(([p,k])=>[new RegExp(p,'u'),k]);
 function to24(h,ap){if(ap==='am')return h%12;if(ap==='pm')return h<12?h+12:h;return h>=1&&h<=11?h+12:h}
 function extractTime(s){
- for(const[re,k]of TP){const m=re.exec(s);if(!m)continue;let h,mi=0,ap=null;
-  if(k==='hm'){h=+m[1];mi=+m[2];ap=m[3]}else if(k==='ap'){h=+m[1];ap=m[2]}else h=numOf(m[1]);
+ for(const[re,k]of TP){const m=re.exec(s);if(!m)continue;let h,mi=0,ap=null,st=m.index,en=m.index+m[0].length;
+  if(k==='hm'){h=+m[1];mi=+m[2];ap=m[3]}else if(k==='hms'){h=+m[1];mi=+m[2];if(m[3]==='am'||m[3]==='pm')ap=m[3]}else if(k==='half'){h=numOf(m[1]);mi=30;if(m[2]==='am'||m[2]==='pm')ap=m[2]}else if(k==='knhalf'){h=KN_HALF[m[1]];mi=30}else if(k==='knhalfn'){h=+m[1];mi=30}else if(k==='ap'){h=numOf(m[1]);ap=m[2]}else if(k==='ctx'){h=+m[2];st=en-m[1].length}else h=numOf(m[1]);
   if(h==null||h>23||mi>59)continue;
-  return{h24:to24(h,ap),min:mi,start:m.index,end:m.index+m[0].length}}
+  return{h24:to24(h,ap),min:mi,start:st,end:en}}
  return null}
+const SEP=new Set(['and','aur','or','ya','और','या','ಮತ್ತು','ಅಥವಾ']);
+const BAG_NEG=new Set(['no','zero','0','without','remove','don','dont','not','nahi','mat','bina','illa','beda','maadbeda','नहीं','मत','बिना','शून्य','ಇಲ್ಲ','ಬೇಡ','ಬೇಡಿ','ಮಾಡಬೇಡಿ']);
+function isNegWaste(tk,i){
+ for(let j=i-1;j>=Math.max(0,i-3);j--){if(WASTE_MAP[tk[j]]||SEP.has(tk[j]))break;if(BAG_NEG.has(tk[j]))return true}
+ for(let j=i+1;j<=Math.min(tk.length-1,i+2);j++){if(WASTE_MAP[tk[j]]||SEP.has(tk[j]))break;if(BAG_NEG.has(tk[j]))return true}
+ return false}
+function stripAddr(s){return s.replace(/(?:flat|outside|house|door|no|apt|फ्लैट|ಫ್ಲ್ಯಾಟ್)\s*\d+/gu,' ')}
+function extractClears(s){
+ const tk=stripAddr(s).split(/\s+/).filter(Boolean),c={wet:false,dry:false};
+ tk.forEach((w,i)=>{const k=WASTE_MAP[w];if(k&&isNegWaste(tk,i))c[k]=true});
+ return c}
 function extractBags(s,tm){
  if(tm)s=s.slice(0,tm.start)+' '+s.slice(tm.end);
- s=s.replace(/flat\s*\d+/g,' ');
- const tk=s.split(/\s+/).filter(Boolean),r={wet:0,dry:0,unknown:0},used=new Set();
- tk.forEach((w,i)=>{const k=WASTE_MAP[w];if(!k)return;let n=1;
-  for(let j=i-1;j>=Math.max(0,i-2);j--){const v=numOf(tk[j]);if(v!=null&&!used.has(j)){n=v;used.add(j);break}}
-  r[k]+=n});
- if(!r.wet&&!r.dry)tk.forEach((w,i)=>{if((w==='bag'||w==='bags')&&i>0){const v=numOf(tk[i-1]);if(v!=null)r.unknown+=v}});
+ const tk=stripAddr(s).split(/\s+/).filter(Boolean),r={wet:0,dry:0,unknown:0},used=new Set();
+ const bagN=w=>{const v=numOf(w);return v!=null&&v<=20?v:null};
+ tk.forEach((w,i)=>{const k=WASTE_MAP[w];if(!k||isNegWaste(tk,i))return;let n=null;
+  for(let j=i-1;j>=Math.max(0,i-3);j--){
+   if(WASTE_MAP[tk[j]]||SEP.has(tk[j]))break;
+   const v=bagN(tk[j]);if(v!=null&&!used.has(j)){n=v;used.add(j);break}}
+  if(n==null)for(let j=i+1;j<=Math.min(tk.length-1,i+2);j++){
+   if(WASTE_MAP[tk[j]]||SEP.has(tk[j]))break;
+   const v=bagN(tk[j]);if(v!=null&&!used.has(j)){n=v;used.add(j);break}}
+  r[k]+=n??1});
+ if(!r.wet&&!r.dry)tk.forEach((w,i)=>{if(BAG_WORDS.has(w)&&i>0&&!isNegWaste(tk,i)){const v=bagN(tk[i-1]);if(v!=null&&!used.has(i-1))r.unknown+=v}});
  return r}
-function extractIntent(s,st,tm,bg){
- const p=' '+s+' ',has=l=>l.some(w=>p.includes(' '+w+' ')),W=INTENT_WORDS,fields=!!tm||bg.wet+bg.dry+bg.unknown>0;
- if(st.awaiting==='yn'&&!fields){if(has(W.yes))return'yes';if(has(W.no))return'no'}
- if(st.mode!=='collector'&&!fields&&has(W.cancel))return'cancel';
- if(st.mode==='collector'){if(has(W.accept))return'accept';if(has(W.skip))return'skip'}
- if(st.booking.status==='pending'&&has(W.confirm))return'confirm';
- if(!fields&&has(W.van))return'vanStatus';
- if(fields||has(W.book))return['pending','confirmed'].includes(st.booking.status)?'change':'book';
+const NEG_RE=/(?:^|\s)(?:no|not|dont|don t|do not|never|mat|nahi|illa|beda|maadbeda|नहीं|मत|बिना|ಇಲ್ಲ|ಬೇಡ|ಬೇಡಿ|ಮಾಡಬೇಡಿ)(?=\s|$)|ಬೇಡಿ(?=\s|$)/u;
+const WASTE_OBJ='trash|garbage|waste|rubbish|junk|litter|bin|bins|dustbin|bag|bags|wet|dry|कचरा|कचरे|कूड़ा|गंदगी|थैली|बैग|बैग्स|ब्याग|डस्टबिन|ಕಸ|ಕಸದ|ತ್ಯಾಜ್ಯ|ಬ್ಯಾಗ್|ಬ್ಯಾಗ್ಸ್|ಕವರ್|ಡಸ್ಟ್|ಕಸದಬುಟ್ಟಿ|kachra|kachara|kooda|kuda|gandagi|geela|geeli|geele|gila|sookha|sukha|sookhe|hasi|ona|kasa|kasada'.split('|');
+const VAN_OBJ='van|truck|lorry|vehicle|gaadi|gadi|गाड़ी|ट्रक|लारी|ವಾಹನ|ಗಾಡಿ|ವ್ಯಾನ್|ಲಾರಿ'.split('|');
+const VAN_QUERY='where|did|has|is|pass|passed|come|came|already|yet|reach|reached|here|left|gone|status|when|कहाँ|कब|आई|आया|गई|गया|निकली|पहुंची|क्या|ಎಲ್ಲಿ|ಯಾವಾಗ|ಬಂತಾ|ಬಂದಿದೆಯಾ|ಬಂದಿದೆ|ಹೋಯ್ತಾ|ಹೋಗಿದೆಯಾ|ಹೋಯಿತು|bandhitha|banditha|bandideya|hoytha|hoyta|yaavaga|aayi|aaya|gayi'.split('|');
+const DISPATCH_ACT='send|dispatch|call|bring|book|schedule|arrange|request|bhejo|bhej do|bulao|bula do|भेजो|भेज दो|बुलाओ|बुला दो|ಕಳುಹಿಸಿ|ಕಳಿಸಿ|ಕರೆಯಿರಿ|ಬುಕ್|ಬುಕ್ ಮಾಡಿ'.split('|');
+const COLL_ACT='take|taken|collect|collected|remove|removed|pick up|picked up|pickup|empty|emptying|emptied|clear|cleared|dispose|disposed|throw away|haul|come|need|needs|want|have|get rid|book|schedule|arrange|request|le jao|le jana|leke jao|lene aao|uthao|utha lo|uthana|uthwana|hatao|hatana|saaf|bhejo|bula do|chahiye|ले जाओ|ले जाना|ले जाइए|ले जाने|लेने|उठा लो|उठाओ|उठाना|उठवाना|उठवा|हटाओ|हटाना|हटवाना|साफ|फेंक|भेजो|बुला|बुक|पिकअप|चाहिए|ತೆಗೆದುಕೊಂಡು ಹೋಗಿ|ತೆಗೆದುಕೊಂಡು ಹೋಗಬೇಕು|ತೆಗೆದುಕೊಂಡು ಹೋಗಲು|ತೆಗೆದುಕೊಳ್ಳಿ|ತಗೊಂಡು ಹೋಗಿ|ತಗೊಂಡು ಹೋಗಬೇಕು|ತೆಗೆಯಿರಿ|ತೆಗೆಯಬೇಕು|ತೆಗಿರಿ|ಸಂಗ್ರಹಿಸಿ|ಸಂಗ್ರಹಿಸಲು|ಖಾಲಿ|ಸ್ವಚ್ಛ|ಕಳುಹಿಸಿ|ಕಳಿಸಿ|ಬನ್ನಿ|ಬರಬಹುದಾ|ಬುಕ್|ಪಿಕಪ್|ಬೇಕು|tegedukond hogi|tegedukondu|tegedukolli|thagond hogi|thago|tegi|tegeyabeku|sangrahisalu|hogbeku|hogalu|kaluhisi|kalisi|banni|barabahuda|beku'.split('|');
+const HOME_LOC='outside|house|home|flat|door|gate|apartment|ghar|mane|maneya|घर|मकान|फ्लैट|दरवाजे|ಮನೆ|ಮನೆಯ|ಫ್ಲ್ಯಾಟ್|ಬಾಗಿಲು|ಹೊರಗೆ'.split('|');
+const COMMENTARY='hate|love|seeing|smell|smelly|problem|issue|road|street|people|always|why|नफरत|सड़क|लोग|ರಸ್ತೆ|ಜನ|ಸಮಸ್ಯೆ'.split('|');
+const META_Q='what does|what is|what s|whats|meaning of|explain|define|how does|tell me about|क्या होता|क्या मतलब|मतलब क्या|परिभाषा|ಎಂದರೆ ಏನು|ಅರ್ಥ ಏನು|ಏನು ಅರ್ಥ'.split('|');
+const EDIT_ACT='change|modify|update|edit|shift|move|reschedule|instead|switch|adjust|replace|बदलो|बदलना|बदल दो|चेंज|ಬದಲಿಸಿ|ಬದಲಾಯಿಸಿ|ಚೇಂಜ್'.split('|');
+const ACT_NEG={
+ confirm:INTENT_WORDS.confirm,
+ cancel:['cancel','raddu','cancel maadi','कैंसल करो','कैंसल','रद्द कर दो','रद्द करो','रद्द','पिकअप कैंसल करो','ಕ್ಯಾನ್ಸಲ್ ಮಾಡಿ','ಕ್ಯಾನ್ಸಲ್','ರದ್ದು ಮಾಡಿ','ರದ್ದು','ಪಿಕಪ್ ಕ್ಯಾನ್ಸಲ್ ಮಾಡಿ'],
+ book:INTENT_WORDS.book.concat(COLL_ACT,DISPATCH_ACT),
+ accept:['accept','take it','i will take it','ill take it','le lunga','kar lunga','accept kar','thagothini','tagothini','thagoltini','tagoltini','thagotini','tagotini','एक्सेप्ट','एक्सेप्ट करो','ले लूंगा','कर लूंगा','स्वीकार है','ತಗೋತೀನಿ','ತಗೋತಿನಿ','ತಗೋಳ್ತೀನಿ','ತಗೊಳ್ಳುತ್ತೇನೆ','ನಾನು ತಗೋತೀನಿ','ಅಕ್ಸೆಪ್ಟ್','ಎಕ್ಸೆಪ್ಟ್','ಸ್ವೀಕರಿಸಿ'],
+ skip:['skip','chhod do','chhodo','chodo','bidi','bittubidi','स्किप','छोड़ दो','छोड़ो','आगे बढ़ो','ಸ್ಕಿಪ್','ಬಿಡಿ','ಬಿಟ್ಟುಬಿಡಿ']};
+function hasNeg(s,list){if(!NEG_RE.test(s))return false;const p=' '+s+' ';return list.some(w=>p.includes(' '+w+' '))}
+function isBookReq(s,has){
+ if(has(INTENT_WORDS.book))return true;
+ if(has(COMMENTARY))return false;
+ if(has(VAN_OBJ)&&has(DISPATCH_ACT))return true;
+ if(has(WASTE_OBJ)&&(has(COLL_ACT)||(has(HOME_LOC)&&!NEG_RE.test(s))))return true;
+ return false}
+function extractIntent(s,st,tm,bg,clr={wet:false,dry:false}){
+ const p=' '+s+' ',has=l=>l.some(w=>p.includes(' '+w+' ')),W=INTENT_WORDS,fields=!!tm||bg.wet+bg.dry+bg.unknown>0||clr.wet||clr.dry;
+ if(has(META_Q)&&!fields)return'unknown';
+ if(st.awaiting==='yn'&&!fields){if(has(W.yes)&&!hasNeg(s,W.yes))return'yes';if(has(W.no))return'no'}
+ if(!fields&&hasNeg(s,ACT_NEG.confirm))return'unknown';
+ if(st.mode!=='collector'&&!fields&&has(W.cancel)&&!hasNeg(s,ACT_NEG.cancel))return'cancel';
+ if(st.mode==='collector'){
+  if(has(W.accept)&&!hasNeg(s,ACT_NEG.accept))return'accept';
+  if(has(W.skip)&&!hasNeg(s,ACT_NEG.skip))return'skip';
+  return'unknown'}
+ if(st.booking.status==='pending'&&!fields&&!has(EDIT_ACT)&&has(W.confirm))return'confirm';
+ const bookReq=isBookReq(s,has);
+ if((has(W.van)||has(VAN_OBJ))&&has(VAN_QUERY)&&!has(DISPATCH_ACT)&&!has(COLL_ACT.filter(w=>w!=='come'))&&!(bg.wet+bg.dry+bg.unknown)&&!clr.wet&&!clr.dry)return'vanStatus';
+ if(!fields&&has(W.van)&&!bookReq&&!has(EDIT_ACT))return'vanStatus';
+ if(fields||bookReq||(['pending','confirmed'].includes(st.booking.status)&&has(EDIT_ACT))){
+  if(!fields&&hasNeg(s,ACT_NEG.book))return'unknown';
+  if(st.booking.status==='confirmed')return bookReq&&!has(EDIT_ACT)?'book':'change';
+  return st.booking.status==='pending'?'change':'book'}
  return'unknown'}
 function reduce(st,text){
- const s=JSON.parse(JSON.stringify(st)),n=normalize(text),tm=extractTime(n),bg=extractBags(n,tm),b=s.booking;
- let it=extractIntent(n,s,tm,bg),key='didntGet',listen=false,fail=false;
+ const s=JSON.parse(JSON.stringify(st)),n=normalize(text),tm=extractTime(n),bg=extractBags(n,tm),clr=extractClears(n),b=s.booking;
+ let it=extractIntent(n,s,tm,bg,clr),key='didntGet',listen=false,fail=false;
  if(s.mode==='collector'&&it!=='accept'&&it!=='skip')it='unknown';
  switch(it){
- case'book':case'change':
-  if(it==='book'&&b.status==='cancelled'){b.wet=b.dry=b.unknown=0;b.time=null}
+ case'book':case'change':{
+  if(it==='book'&&(b.status==='cancelled'||b.status==='confirmed')){b.wet=b.dry=b.unknown=0;b.time=null}
+  b.collector=null;b.eta=null;
+  if(clr.wet)b.wet=0;if(clr.dry)b.dry=0;
   if(bg.wet)b.wet=bg.wet;if(bg.dry)b.dry=bg.dry;
-  if(bg.wet||bg.dry)b.unknown=0;else if(bg.unknown)b.unknown=bg.unknown;
+  if(bg.wet||bg.dry)b.unknown=0;else if(bg.unknown){b.wet=0;b.dry=0;b.unknown=bg.unknown}
   const tChg=!!tm&&!(b.time&&b.time.h24===tm.h24&&b.time.min===tm.min);
   if(tm)b.time={h24:tm.h24,min:tm.min};
-  if(it==='book'&&(!(b.wet+b.dry+b.unknown)||!b.time)){b.status='draft';s.awaiting='slot';key='askSlot'}
-  else{b.status='pending';s.awaiting='confirm';key=it==='book'?'preview':tChg?'changedTime':(bg.wet||bg.dry||bg.unknown)?'changedBags':'preview'}
-  break;
+  const hasB=(b.wet+b.dry+b.unknown)>0,hasT=!!b.time,bgChg=!!(bg.wet||bg.dry||bg.unknown||clr.wet||clr.dry);
+  if(!hasB||(it==='book'&&!hasT)){b.status='draft';s.awaiting='slot';key=!hasB&&!hasT?'askSlot':hasT?'askBags':'askTime'}
+  else if(it==='change'&&!tm&&!bgChg){
+   b.status='pending';s.awaiting='confirm';
+   const p=' '+n+' ';
+   key=/\b(time|slot|when)\b|समय|टाइम|ಸಮಯ/.test(p)?'askTime':/\b(bag|bags|waste|wet|dry)\b|बैग|ಬ್ಯಾಗ್/.test(p)?'askBags':'askChange'}
+  else{b.status='pending';s.awaiting='confirm';key=it==='book'?'preview':tChg?'changedTime':bgChg?'changedBags':'preview'}
+  break}
  case'confirm':b.status='confirmed';b.collector='Ramesh';b.eta=b.time;s.awaiting=null;key='booked';break;
- case'cancel':b.status='cancelled';s.awaiting=null;key='cancelled';break;
+ case'cancel':b.status='cancelled';b.collector=null;b.eta=null;s.awaiting=null;key='cancelled';break;
  case'vanStatus':s.awaiting='yn';key='vanStatus';listen=true;break;
  case'yes':s.awaiting='slot';key='askSlot';listen=true;break;
  case'no':s.awaiting=null;key='okNoPickup';break;
  case'accept':case'skip':if(s.stop)s.stop.status=it==='accept'?'accepted':'skipped';key=it==='accept'?'accepted':'skipped';break;
- default:fail=true}
+ default:fail=true;if(s.mode==='collector')key='collectorDidntGet'}
  return{state:s,replyKey:key,listenAfter:listen,fail,intent:it}}
 
 // ---------- Phase 4: language ----------
-function detectLang(text){
- if(/[\u0900-\u097F]/.test(text))return{lang:'hi',score:9,script:true};
- if(/[\u0C80-\u0CFF]/.test(text))return{lang:'kn',score:9,script:true};
- const tk=normalize(text).split(' '),h=tk.filter(w=>HI_WORDS.includes(w)).length,k=tk.filter(w=>KN_WORDS.includes(w)).length;
- if(h>=1&&h>k)return{lang:'hi',score:h};if(k>=1&&k>h)return{lang:'kn',score:k};
- return{lang:'en',score:0}}
+function detectLang(text,cur='en'){
+ const hiC=(text.match(/[\u0900-\u097F]/g)||[]).length,knC=(text.match(/[\u0C80-\u0CFF]/g)||[]).length;
+ if(hiC||knC){if(hiC>knC)return{lang:'hi',score:9,script:true};if(knC>hiC)return{lang:'kn',score:9,script:true};return{lang:cur==='hi'||cur==='kn'?cur:'kn',score:9,script:true}}
+ const tk=normalize(text).split(' '),h=tk.filter(w=>HI_WORDS.includes(w)).length,k=tk.filter(w=>KN_WORDS.includes(w)).length,e=tk.filter(w=>EN_WORDS.includes(w)).length;
+ if(h>=1&&h>k)return{lang:'hi',score:h,enScore:e};if(k>=1&&k>h)return{lang:'kn',score:k,enScore:e};
+ if(h>=1&&h===k)return{lang:cur==='hi'||cur==='kn'?cur:'kn',score:h,enScore:e};
+ return{lang:'en',score:e}}
 function formatTime(l,tm){
- if(!tm)return'';const h=tm.h24%12||12,m=tm.min?':'+String(tm.min).padStart(2,'0'):'',eve=tm.h24>=17&&tm.h24<20;
- if(l==='hi')return(eve?'शाम ':'रात ')+h+m+' बजे';
- if(l==='kn')return(eve?'ಸಂಜೆ ':'ರಾತ್ರಿ ')+h+m+' ಗಂಟೆಗೆ';
- return h+m+' '+(tm.h24>=12?'PM':'AM')}
+ if(!tm)return'';const h=tm.h24%12||12,m=tm.min?':'+String(tm.min).padStart(2,'0'):'',x=tm.h24;
+ if(l==='hi')return(x>=5&&x<12?'सुबह ':x>=12&&x<17?'दोपहर ':x>=17&&x<20?'शाम ':'रात ')+h+m+' बजे';
+ if(l==='kn')return(x>=5&&x<12?'ಬೆಳಿಗ್ಗೆ ':x>=12&&x<17?'ಮಧ್ಯಾಹ್ನ ':x>=17&&x<20?'ಸಂಜೆ ':'ರಾತ್ರಿ ')+h+m+' ಗಂಟೆಗೆ';
+ return h+m+' '+(x>=12?'PM':'AM')}
 function formatBags(l,b){
  const w=b.wet,d=b.dry,u=b.unknown;
  if(l==='en'){const f=(n,x)=>n+' '+x+' bag'+(n>1?'s':'');return[w&&f(w,'wet'),d&&f(d,'dry'),u&&u+' bag'+(u>1?'s':'')].filter(Boolean).join(' and ')}
@@ -203,10 +298,10 @@ function formatBags(l,b){
 // ---------- Phase 1: UI ----------
 const $=s=>document.querySelector(s);
 const LP={en:'EN',hi:'हिं',kn:'ಕನ್'},LOC={en:'en-IN',hi:'hi-IN',kn:'kn-IN'};
-let langSet=false,prevLang='en',spk=0,handled=false,userStop=false,voices=[],wv=null;
+let langSet=false,langManual=false,prevLang='en',prevLangSet=false,prevLangManual=false,spk=0,spkTimer=0,handled=false,userStop=false,voices=[],wv=null,waveBoost=0,activeUtterance=null,recState='idle',recId=0,pendingListen=false;
 const CH={resident:[['Book 8 PM pickup','I missed the morning van. Book an 8 PM pickup for one wet and one dry bag outside flat 204'],['Hinglish booking','Subah gaadi miss ho gayi, shaam 8 baje ek geela aur ek sookha bag le jana'],['Van passed?','Did the garbage van already pass my street?']],
 collector:[['Accept','Accept'],['Thagothini','Thagothini'],['Skip','Skip']]};
-function drawChips(){const c=$('#chips');c.innerHTML='';CH[state.mode].forEach(([l,x])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>handleUtterance(x,{confidence:1});c.append(b)})}
+function drawChips(){const c=$('#chips');c.innerHTML='';CH[state.mode].forEach(([l,x])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>handleUtterance(x,{confidence:1,manual:true});c.append(b)})}
 const T12=tm=>tm?formatTime('en',tm):'—';
 function renderCard(){
  const c=$('#card'),b=state.booking,s=state.stop;let ds,title,rows;
@@ -214,88 +309,135 @@ function renderCard(){
   ds={new:'pending',accepted:'accepted',skipped:'cancelled'}[s.status];title={new:'New stop',accepted:'Accepted',skipped:'Skipped'}[s.status];
   rows=[['Address',s.address],['Bags',formatBags('en',s)],['Slot',T12(s.time)]]}
  else if(state.awaiting==='yn'){ds='info';title='Van status';rows=[['Municipal van','Passed 12th Main at 7:40 AM']]}
+ else if(state.awaiting==='slot'&&b.status!=='draft'){ds='info';title='Needs time and bags';rows=[['Address',b.address],['Slot','Evening pickup'],['Bags','Wet or dry bags'],['Fee','₹'+b.fee+' batched UPI fee']]}
  else{ds={none:'none',draft:'info',pending:'pending',confirmed:'confirmed',cancelled:'cancelled'}[b.status];
   title={none:'No active booking',draft:'Needs time and bags',pending:'Awaiting confirmation',confirmed:'Booked',cancelled:'Cancelled'}[b.status];
   rows=[['Bags',b.wet+b.dry+b.unknown||'—'],['Waste',b.unknown&&!b.wet&&!b.dry?'Not specified':'Wet '+b.wet+' · Dry '+b.dry],['Slot',T12(b.time)],['Fee','₹'+b.fee+' batched UPI fee'],['Collector',b.collector?b.collector+' · ETA '+T12(b.eta):'—']]}
  c.dataset.state=ds;$('#cardTitle').textContent=title;
  $('#cardRows').innerHTML=rows.map(r=>'<dt>'+r[0]+'</dt><dd>'+r[1]+'</dd>').join('')}
 function setMicState(m){const e=$('#mic');e.classList.toggle('listening',m==='listening');e.classList.toggle('speaking',m==='speaking');e.setAttribute('aria-label',m==='listening'?'Tap to stop':m==='speaking'?'Tap to silence':'Tap to speak')}
-function updatePill(){$('#langPill').textContent=LP[state.lang];if(rec)rec.lang=LOC[state.lang]}
+function updatePill(){
+ $('#langPill').textContent=LP[state.lang];
+ document.documentElement.lang=state.lang;
+ [['#lEn','en'],['#lHi','hi'],['#lKn','kn']].forEach(([s,l])=>{const e=$(s);if(e)e.setAttribute('aria-pressed',state.lang===l)});
+ if(rec)rec.lang=LOC[state.lang]}
+function setLang(l){
+ if(!LOC[l])return;
+ langSet=true;langManual=true;
+ if(state.lang!==l){abortRec();stopSpeech()}
+ state.lang=l;updatePill();
+ if(state.mode==='resident'&&state.booking.status==='none'&&!state.awaiting)$('#bingSaid').textContent=t('tapHint');
+ else if(state.mode==='collector'&&state.stop&&state.stop.status==='new')$('#bingSaid').textContent=replyText('stopNew')}
 
 // ---------- Phase 3: voice I/O ----------
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=SR?new SR():null;
 function drawBars(v){const c=$('#wave'),g=c.getContext('2d'),w=c.width,h=c.height;g.clearRect(0,0,w,h);g.fillStyle='#0B5FFF';
  if(!v){g.fillRect(0,h/2-1,w,2);return}const bw=w/24;v.forEach((x,i)=>{const bh=Math.max(3,x*h);g.fillRect(i*bw+2,(h-bh)/2,bw-4,bh)})}
-async function startWave(){
- stopWave();const my=wv={};
- try{const st=await navigator.mediaDevices.getUserMedia({audio:true});
-  if(wv!==my){st.getTracks().forEach(x=>x.stop());return}
-  const ctx=new AudioContext(),an=ctx.createAnalyser();an.fftSize=64;ctx.createMediaStreamSource(st).connect(an);ctx.resume();
-  const d=new Uint8Array(an.frequencyBinCount);Object.assign(my,{st,ctx});
-  const f=()=>{if(wv!==my)return;an.getByteFrequencyData(d);drawBars(Array.from({length:24},(_,i)=>d[i]/255));my.raf=requestAnimationFrame(f)};f()}
- catch(e){if(wv!==my)return;
-  const f=()=>{if(wv!==my)return;drawBars(Array.from({length:24},()=>.4*(.6+Math.random()*.8)));my.t=setTimeout(()=>{my.raf=requestAnimationFrame(f)},100)};f()}}
-function stopWave(){if(wv){const w=wv;wv=null;w.st&&w.st.getTracks().forEach(x=>x.stop());w.ctx&&w.ctx.close();cancelAnimationFrame(w.raf);clearTimeout(w.t)}drawBars(null)}
-function pickVoice(l){for(const loc of l==='kn'?['kn-IN','hi-IN','en-IN']:[LOC[l]]){
- const v=voices.find(v=>v.lang.replace('_','-')===loc)||voices.find(v=>v.lang.slice(0,2)===loc.slice(0,2));if(v)return v}return null}
-function stopSpeech(){spk++;if(window.speechSynthesis)speechSynthesis.cancel();setMicState('idle')}
+function startWave(){
+ stopWave();waveBoost=.25;const my=wv={};
+ // Drive visual bars without opening getUserMedia so SpeechRecognition keeps exclusive mic access (especially on Android Chrome).
+ const f=()=>{if(wv!==my)return;waveBoost=Math.max(.25,waveBoost*.92);drawBars(Array.from({length:24},()=>Math.min(1,waveBoost*(.5+Math.random()*.9))));my.t=setTimeout(()=>{my.raf=requestAnimationFrame(f)},100)};f()}
+function stopWave(){waveBoost=0;if(wv){const w=wv;wv=null;cancelAnimationFrame(w.raf);clearTimeout(w.t)}drawBars(null)}
+function pickVoice(l){
+ if(!voices.length&&window.speechSynthesis&&speechSynthesis.getVoices)voices=speechSynthesis.getVoices();
+ const prefs=l==='kn'?['kn-IN','hi-IN','en-IN','en']:l==='hi'?['hi-IN','en-IN','en']:['en-IN','en'];
+ for(const loc of prefs){
+  const v=voices.find(v=>v.lang.replace('_','-')===loc)||voices.find(v=>v.lang.slice(0,2)===loc.slice(0,2));if(v)return v}
+ return null}
+function clearSpkTimer(){if(spkTimer){clearTimeout(spkTimer);spkTimer=0}}
+function stopSpeech(){spk++;clearSpkTimer();activeUtterance=null;if(window.speechSynthesis)try{speechSynthesis.cancel()}catch(_){}setMicState('idle')}
 function speak(text,onEnd){
  $('#bingSaid').textContent=text;stopSpeech();
- if(!window.speechSynthesis){onEnd&&onEnd();return}
+ if(!window.speechSynthesis||typeof SpeechSynthesisUtterance==='undefined'){onEnd&&onEnd();return}
  const id=++spk,u=new SpeechSynthesisUtterance(text),v=pickVoice(state.lang);
+ activeUtterance=u;
  if(v){u.voice=v;u.lang=v.lang}else u.lang=LOC[state.lang];u.rate=.95;
- const done=()=>{if(id!==spk)return;setMicState('idle');onEnd&&onEnd()};
- u.onstart=()=>{if(id===spk)setMicState('speaking')};u.onend=done;u.onerror=done;speechSynthesis.speak(u)}
+ const done=()=>{if(id!==spk)return;spk++;clearSpkTimer();activeUtterance=null;setMicState('idle');onEnd&&onEnd()};
+ u.onstart=()=>{if(id===spk&&activeUtterance===u)setMicState('speaking')};u.onend=done;u.onerror=done;
+ spkTimer=setTimeout(()=>{if(id!==spk)return;if(window.speechSynthesis)try{speechSynthesis.cancel()}catch(_){}done()},Math.min(15000,Math.max(4000,text.length*120)));
+ try{speechSynthesis.speak(u)}catch(_){done()}}
+function abortRec(useStop=false){
+ pendingListen=false;
+ if(!rec||recState==='idle')return;
+ recId++;handled=true;userStop=true;recState='stopping';
+ stopWave();setMicState('idle');
+ try{useStop?rec.stop():rec.abort()}catch(_){recState='idle'}}
 function startListening(){
- if(!rec||$('#mic').disabled)return;stopSpeech();handled=false;userStop=false;setMicState('listening');startWave();
- try{rec.lang=LOC[state.lang];rec.start()}catch(e){}}
-function registerFailure(){state.failCount++;if(state.failCount>=2)$('#rescue').hidden=false}
-function listenFail(){handled=true;stopWave();setMicState('idle');registerFailure();speak(t('noise'))}
+ if(!rec||$('#mic').disabled)return;
+ if(recState==='listening')return;
+ if(recState==='stopping'){pendingListen=true;return}
+ stopSpeech();pendingListen=false;
+ const sid=++recId;handled=false;userStop=false;recState='listening';
+ setMicState('listening');startWave();
+ try{rec.lang=LOC[state.lang];rec.start()}
+ catch(e){
+  if(sid!==recId)return;
+  stopWave();setMicState('idle');
+  if(e&&e.name==='InvalidStateError'){handled=true;userStop=true;recState='stopping';pendingListen=true;try{rec.abort()}catch(_){recState='idle';pendingListen=false}}
+  else{recState='idle';if(e&&e.name==='NotAllowedError'){$('#mic').disabled=true;$('#bingSaid').textContent=t('micBlocked');$('#typed').focus()}else if(e&&(e.name==='LanguageNotSupportedError'||e.name==='NotSupportedError')){speak(t('langUnsupported'));$('#typed').focus()}else{registerFailure();speak(t('noise'))}}}}
+function registerFailure(){state.failCount++;if(state.mode==='resident'&&state.failCount>=2)$('#rescue').hidden=false}
+function listenFail(){handled=true;if(recState==='listening')recState='stopping';stopWave();setMicState('idle');registerFailure();speak(t('noise'))}
 function replyText(key){
  const src=state.mode==='collector'&&state.stop?state.stop:state.booking;
  return t(key,{bags:formatBags(state.lang,src),time:formatTime(state.lang,src.time)})}
 function handleUtterance(text,meta={}){
- text=(text||'').trim();if(!text)return;$('#youSaid').textContent=text;
+ text=(text||'').trim();if(!text)return;
+ if(meta.manual)abortRec();
+ $('#youSaid').textContent=text;
  const c=meta.confidence;
- if($('#noiseSim').checked||(c>0&&c<0.7)){registerFailure();speak(t('noise'));return}
- const d=detectLang(text);
- if(!langSet){state.lang=d.lang;langSet=true}
- else if(d.lang!=='en'&&d.lang!==state.lang&&(d.script||d.score>=2))state.lang=d.lang;
+ if((state.noiseSim&&!meta.manual)||(c>0&&c<0.7)){registerFailure();speak(t('noise'));return}
+ if(!langManual){
+  const d=detectLang(text,state.lang);
+  if(!langSet){state.lang=d.lang;langSet=true}
+  else if(d.lang!==state.lang&&(d.script||d.score>=2||(d.lang!=='en'&&d.score===1&&!d.enScore))&&(state.mode==='resident'||d.lang!=='en'))state.lang=d.lang}
  const r=reduce(state,text);Object.assign(state,r.state);
  if(r.fail)registerFailure();else{state.failCount=0;$('#rescue').hidden=true}
  renderCard();updatePill();
  speak(replyText(r.replyKey),r.listenAfter?startListening:null)}
 if(rec){rec.continuous=false;rec.interimResults=true;rec.maxAlternatives=1;
- rec.onresult=e=>{const r=e.results[e.results.length-1];$('#youSaid').textContent=r[0].transcript;
-  if(r.isFinal&&!handled){handled=true;stopWave();setMicState('idle');try{rec.stop()}catch(_){}handleUtterance(r[0].transcript,{confidence:r[0].confidence})}};
+ rec.onspeechstart=()=>{if(recState==='listening')waveBoost=.75};
+ rec.onspeechend=()=>{waveBoost=.25};
+ rec.onresult=e=>{
+  if(recState!=='listening')return;
+  waveBoost=.85;
+  const r=e.results[e.results.length-1];$('#youSaid').textContent=r[0].transcript;
+  if(r.isFinal&&!handled){handled=true;recState='stopping';stopWave();setMicState('idle');try{rec.stop()}catch(_){recState='idle'}handleUtterance(r[0].transcript,{confidence:r[0].confidence,voice:true})}};
  rec.onerror=e=>{
-  if(e.error==='not-allowed'||e.error==='service-not-allowed'){handled=true;stopWave();setMicState('idle');$('#mic').disabled=true;$('#bingSaid').textContent=t('micBlocked');$('#typed').focus();return}
-  if(handled||e.error==='aborted')return;if(e.error==='no-speech'||e.error==='network')listenFail()};
- rec.onend=()=>{if(!handled&&!userStop)listenFail();userStop=false}}
+  if(e.error==='not-allowed'||e.error==='service-not-allowed'){pendingListen=false;handled=true;recState='idle';stopWave();setMicState('idle');$('#mic').disabled=true;$('#bingSaid').textContent=t('micBlocked');$('#typed').focus();return}
+  if(e.error==='audio-capture'){pendingListen=false;handled=true;recState='idle';stopWave();setMicState('idle');speak(t('noMic'));$('#typed').focus();return}
+  if(e.error==='language-not-supported'){pendingListen=false;handled=true;recState='idle';stopWave();setMicState('idle');speak(t('langUnsupported'));$('#typed').focus();return}
+  if(e.error==='aborted'){if(!handled&&!userStop){handled=true;stopWave();setMicState('idle')}return}
+  if(handled)return;if(e.error==='no-speech'||e.error==='network'){pendingListen=false;listenFail()}};
+ rec.onend=()=>{
+  const wasHandled=handled||userStop;
+  recState='idle';userStop=false;
+  if(!wasHandled)listenFail();
+  if(pendingListen&&!$('#mic').disabled){pendingListen=false;startListening()}}}
 else{$('#mic').disabled=true;$('#bingSaid').textContent=t('noSupport')}
 $('#mic').onclick=()=>{const m=$('#mic').classList;
  if(m.contains('speaking'))stopSpeech();
- else if(m.contains('listening')){userStop=true;handled=true;stopWave();setMicState('idle');try{rec.stop()}catch(_){}}
+ else if(m.contains('listening'))abortRec(true);
  else startListening()};
 if(window.speechSynthesis){const lv=()=>voices=speechSynthesis.getVoices();lv();speechSynthesis.onvoiceschanged=lv}
 
 // ---------- Phase 5: collector mode, rescue, inputs ----------
 function setMode(m){
- if(state.mode===m)return;handled=true;userStop=true;try{rec&&rec.abort()}catch(_){}
+ if(state.mode===m)return;abortRec();
  stopSpeech();stopWave();state.failCount=0;$('#rescue').hidden=true;
  $('#mRes').setAttribute('aria-pressed',m==='resident');$('#mCol').setAttribute('aria-pressed',m==='collector');
  state.mode=m;
- if(m==='collector'){prevLang=state.lang;state.lang='kn';langSet=true;const b=state.booking;
+ if(m==='collector'){prevLang=state.lang;prevLangSet=langSet;prevLangManual=langManual;state.lang='kn';langSet=true;langManual=false;const b=state.booking;
   state.stop=b.status==='confirmed'?{address:b.address,wet:b.wet,dry:b.dry,unknown:b.unknown,time:b.time,status:'new'}
    :{address:'Flat 204, Indiranagar 12th Main',wet:1,dry:1,unknown:0,time:{h24:20,min:0},status:'new'};
   drawChips();renderCard();updatePill();speak(replyText('stopNew'),startListening)}
- else{state.lang=prevLang;state.stop=null;drawChips();renderCard();updatePill();$('#bingSaid').textContent=t('tapHint')}}
+ else{state.lang=prevLang;langSet=prevLangSet;langManual=prevLangManual;state.stop=null;$('#youSaid').textContent='…';drawChips();renderCard();updatePill();$('#bingSaid').textContent=t('tapHint')}}
 $('#mRes').onclick=()=>setMode('resident');$('#mCol').onclick=()=>setMode('collector');
+[['#lEn','en'],['#lHi','hi'],['#lKn','kn']].forEach(([s,l])=>{const e=$(s);if(e)e.onclick=()=>setLang(l)});
 $('#noiseSim').onchange=e=>{state.noiseSim=e.target.checked;$('#noiseCap').hidden=!e.target.checked};
-function sendTyped(){const i=$('#typed'),v=i.value;i.value='';handleUtterance(v,{confidence:1})}
+function sendTyped(){const i=$('#typed'),v=i.value;i.value='';handleUtterance(v,{confidence:1,manual:true})}
 $('#send').onclick=sendTyped;$('#typed').onkeydown=e=>{if(e.key==='Enter')sendTyped()};
 document.querySelectorAll('#rescue button').forEach((b,i)=>b.onclick=()=>{
- if(i<3)handleUtterance([7,8,9][i]+' PM',{confidence:1});
- else{$('#rescue').hidden=true;state.failCount=0;startListening()}});
-drawChips();renderCard();drawBars(null);
+ if(i<3)handleUtterance([7,8,9][i]+' PM',{confidence:1,manual:true});
+ else{$('#rescue').hidden=true;state.failCount=0;if(!rec||$('#mic').disabled){$('#bingSaid').textContent=t(!rec?'noSupport':'micBlocked');$('#typed').focus()}else startListening()}});
+drawChips();renderCard();updatePill();drawBars(null);
 </script></body></html>
